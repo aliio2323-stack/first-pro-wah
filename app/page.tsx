@@ -195,6 +195,8 @@ message += "📍 المدينة: " + customerCity + "\n";
 message += "📱 الهاتف: " + (customerPhone || "غير محدد");
 
 return "https://wa.me" + whatsappNumber + "?text=" + encodeURIComponent(message);
+};
+  
 return (
 <div dir="rtl" className="min-h-screen bg-[#12091c] text-purple-50 font-sans overflow-x-hidden">
 <header className="bg-[#1b0e29]/90 backdrop-blur-md border-b border-purple-800/40 sticky top-0 z-20">
