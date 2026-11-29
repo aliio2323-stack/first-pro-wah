@@ -195,13 +195,96 @@ message += "📍 المدينة: " + customerCity + "\n";
 message += "📱 الهاتف: " + (customerPhone || "غير محدد");
 
 return "https://wa.me" + whatsappNumber + "?text=" + encodeURIComponent(message);
-};5 rounded-xl text-xs font-medium bg-[#1a0e26] text-purple-300/70 border border-purple-800/30 hover:text-purple-100 shrink-0"
+return (
+<div dir="rtl" className="min-h-screen bg-[#12091c] text-purple-50 font-sans overflow-x-hidden">
+<header className="bg-[#1b0e29]/90 backdrop-blur-md border-b border-purple-800/40 sticky top-0 z-20">
+<div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+<div className="flex items-center gap-3">
+<span className="text-3xl bg-purple-900/60 p-2 rounded-xl border border-purple-700/40">🍳</span>
+<div>
+<h1 style={{ fontFamily: "var(--font-ruqaa), serif" }} className="text-3xl font-bold text-purple-200">
+متجر الكوجينة
+</h1>
+<p className="text-xs text-purple-300/70">أرقى مستلزمات وأدوات المطبخ في ليبيا</p>
+</div>
+</div>
+<button
+onClick={() => setIsCartOpen(true)}
+className="bg-purple-700 hover:bg-purple-600 text-white px-4 py-2.5 rounded-xl font-medium flex items-center gap-2 border border-purple-500/30"
+>
+<span>🛒 السلة</span>
+<span className="bg-purple-950 text-purple-200 text-xs font-bold px-2.5 py-0.5 rounded-full">{totalItems}</span>
+</button>
+</div>
+</header>
+
+  <section className="bg-gradient-to-l from-[#2d144b] via-[#3b1863] to-[#230e3b] border-b border-purple-800/30 text-white py-12 px-4 text-center">
+    <h2 className="text-3xl font-bold mb-2 text-purple-100">جهّزي مطبخك بأحدث الأدوات العصرية</h2>
+    <p className="text-purple-200/80 text-sm">توصيل سريع لجميع المدن الليبية • الدفع عند الاستلام</p>
+  </section>
+
+  <main className="max-w-6xl mx-auto px-4 py-8">
+    <div className="mb-6 relative">
+      <input
+        type="text"
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        placeholder="🔍 ابحث عن منتج (مثال: صحون، طناجر، قلاية)..."
+        className="w-full bg-[#1c0f2b] text-purple-100 placeholder-purple-300/50 border border-purple-700/50 focus:border-purple-400 focus:outline-none rounded-2xl px-5 py-3.5 text-sm"
+      />
+      {searchQuery && (
+        <button
+          onClick={() => setSearchQuery("")}
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-purple-300 text-xs bg-purple-900/60 px-2.5 py-1 rounded-lg"
+        >
+          مسح
+        </button>
+      )}
+    </div>
+
+    <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-3">
+      {mainCategories.map((cat) => (
+        <button
+          key={cat}
+          onClick={() => handleSelectCategory(cat)}
+          className={
+            selectedCategory === cat
+              ? "px-5 py-2.5 rounded-full text-sm font-bold bg-purple-600 text-white shrink-0"
+              : "px-5 py-2.5 rounded-full text-sm font-medium bg-[#1d102b] text-purple-200/80 border border-purple-800/40 shrink-0"
+          }
+        >
+          {cat}
+        </button>
+      ))}
+      <div className="h-6 w-[1px] bg-purple-800/40 mx-1 shrink-0" />
+      {comingSoonCategories.map((soonCat) => (
+        <div
+          key={soonCat}
+          className="px-4 py-2 rounded-full text-xs font-medium bg-[#170c24]/50 text-purple-300/35 border border-purple-800/20 flex items-center gap-1.5 shrink-0 select-none"
+        >
+          <span>{soonCat}</span>
+          <span className="bg-purple-900/30 text-purple-300/50 text-[10px] px-2 py-0.5 rounded-full">قريباً</span>
+        </div>
+      ))}
+    </div>
+
+    {subCategories.length > 0 && (
+      <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6 pr-2 border-r-2 border-purple-500/50">
+        <span className="text-xs text-purple-300/60 ml-1 shrink-0">الأقسام الفرعية:</span>
+        {subCategories.map((sub) => (
+          <button
+            key={sub}
+            onClick={() => setSelectedSubCategory(sub)}
+            className={
+              selectedSubCategory === sub
+                ? "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-purple-500/30 text-purple-100 border border-purple-400/50 shrink-0"
+                : "px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#1a0e26] text-purple-300/70 border border-purple-800/30 shrink-0"
             }
           >
             {sub}
           </button>
         ))}
-      </motion.div>
+      </div>
     )}
 
     <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
@@ -213,27 +296,22 @@ return "https://wa.me" + whatsappNumber + "?text=" + encodeURIComponent(message)
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9 }}
-            whileHover={{ y: -5 }}
-            className="bg-[#1c0f2b] rounded-2xl border border-purple-800/40 overflow-hidden flex flex-col justify-between shadow-lg shadow-black/20"
+            className="bg-[#1c0f2b] rounded-2xl border border-purple-800/40 overflow-hidden flex flex-col justify-between"
           >
-            <div onClick={() => setSelectedProduct(product)} className="cursor-pointer group">
+            <div onClick={() => setSelectedProduct(product)} className="cursor-pointer">
               <div className="h-44 bg-[#26143b] flex items-center justify-center text-6xl border-b border-purple-800/30 relative">
-                <span className="group-hover:scale-110 transition-transform">{product.emoji}</span>
+                <span>{product.emoji}</span>
                 <span className="absolute bottom-2 left-2 text-[11px] bg-black/40 text-purple-200 px-2.5 py-1 rounded-lg">
-                  اضغط للتفاصيل والوصف
+                  اضغط للتفاصيل
                 </span>
               </div>
               <div className="p-5">
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-purple-300 bg-purple-900/60 px-2.5 py-0.5 rounded-md">
-                    {product.category}
-                  </span>
-                  <span className="text-[11px] text-purple-200/70 bg-purple-950/80 px-2 py-0.5 rounded-md border border-purple-800/30">
-                    {product.subCategory}
-                  </span>
+                  <span className="text-[11px] text-purple-300 bg-purple-900/60 px-2.5 py-0.5 rounded-md">{product.category}</span>
+                  <span className="text-[11px] text-purple-200/70 bg-purple-950/80 px-2 py-0.5 rounded-md">{product.subCategory}</span>
                 </div>
                 <h3 className="text-lg font-bold mt-3 text-purple-50">{product.name}</h3>
-                <p className="text-sm text-purple-200/70 mt-1.5 line-clamp-2">{product.description}</p>
+                <p className="text-sm text-purple-200/70 mt-1.5">{product.description}</p>
               </div>
             </div>
             <div className="p-5 pt-3 flex items-center justify-between border-t border-purple-800/30 bg-[#170c24]">
@@ -241,7 +319,7 @@ return "https://wa.me" + whatsappNumber + "?text=" + encodeURIComponent(message)
               <motion.button
                 whileTap={{ scale: 0.9 }}
                 onClick={() => addToCart(product)}
-                className="bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-medium shadow-md shadow-purple-950/50"
+                className="bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-medium"
               >
                 + أضف للسلة
               </motion.button>
@@ -251,61 +329,3 @@ return "https://wa.me" + whatsappNumber + "?text=" + encodeURIComponent(message)
       </AnimatePresence>
     </motion.div>
   </main>
-
-  <AnimatePresence>
-    {toastMessage && (
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 20 }}
-        className="fixed bottom-24 left-6 z-40 bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl"
-      >
-        {toastMessage}
-      </motion.div>
-    )}
-  </AnimatePresence>
-
-  <motion.button
-    onClick={() => setIsCartOpen(true)}
-    animate={
-      cartShake
-        ? { rotate: [0, -14, 14, -10, 10, 0], scale: [1, 1.25, 1] }
-        : { rotate: 0, scale: 1 }
-    }
-    transition={{ duration: 0.45 }}
-    whileHover={{ scale: 1.08 }}
-    whileTap={{ scale: 0.92 }}
-    className="fixed bottom-6 left-6 z-40 bg-gradient-to-tr from-purple-700 to-purple-500 text-white w-16 h-16 rounded-full shadow-2xl shadow-purple-900/80 border-2 border-purple-300/40 flex items-center justify-center"
-    aria-label="سلة المشتريات"
-  >
-    <span className="text-2xl">🛒</span>
-    {totalItems > 0 && (
-      <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center border-2 border-[#12091c]">
-        {totalItems}
-      </span>
-    )}
-  </motion.button>
-
-  <AnimatePresence>
-    {selectedProduct && (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}exit={{ opacity: 0 }}
-        onClick={() => setSelectedProduct(null)}
-        className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4"
-      >
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.9, opacity: 0 }}
-          onClick={(e) => e.stopPropagation()}
-          className="bg-[#1c0f2b] border border-purple-700/50 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl"
-        >
-          <div className="h-48 bg-[#28153e] flex items-center justify-center text-7xl relative">
-            {selectedProduct.emoji}
-            <button
-              onClick={() => setSelectedProduct(null)}
-              className="absolute top-4 left-4 bg-black/40 text-purple-200 w-9 h-9 rounded-full flex items-center justify-center text-lg"
-            >
-              ✕
-            </button>
