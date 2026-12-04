@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 
 interface Product {
@@ -11,9 +11,25 @@ interface Product {
   category: string;
   subCategory: string;
   emoji: string;
+  image?: string; // رابط الصورة الحقيقية للمنتج (اختياري)
+  inStock: boolean; // حالة التوفر في المخزون
   description: string;
   details: string;
 }
+
+// أسعار التوصيل التقديرية لكل مدينة بالدينار الليبي
+const deliveryRates: Record<string, number> = {
+  "طرابلس": 15,
+  "بنغازي": 25,
+  "مصراتة": 20,
+  "سرت": 20,
+  "الزاوية": 15,
+  "زليتن": 20,
+  "سبها": 35,
+  "البيضاء": 30,
+  "درنة": 30,
+  "مدينة أخرى": 30,
+};
 
 const initialProducts: Product[] = [
   {
@@ -25,6 +41,8 @@ const initialProducts: Product[] = [
     category: "الصحون والتقديم",
     subCategory: "صحون عشاء",
     emoji: "🍽️",
+    image: "", // ضع رابط الصورة هنا لاحقاً مثل: "/images/plates.jpg"
+    inStock: true,
     description: "بورسلين فاخر مقاوم للخدش بتصميم عصري.",
     details: "يتكون من 6 صحون مسطحة كبيرة، 6 صحون شوربة عميقة، 6 صحون حلويات، و6 سلطاني. آمن للغسيل في غسالة الصحون.",
   },
@@ -35,6 +53,8 @@ const initialProducts: Product[] = [
     category: "الصحون والتقديم",
     subCategory: "فناجين قهوة",
     emoji: "☕",
+    image: "",
+    inStock: true,
     description: "فناجين سيراميك بنقشة ذهبية راقية للضيافة.",
     details: "خامة سميكة تحافظ على حرارة القهوة مع حواف مطلية بلون ذهبي ثابت لا يتغير.",
   },
@@ -45,6 +65,8 @@ const initialProducts: Product[] = [
     category: "الصحون والتقديم",
     subCategory: "صواني ضيافة",
     emoji: "🪵",
+    image: "",
+    inStock: true,
     description: "خشب زان معالج ضد الرطوبة بتشطيب ناعم.",
     details: "مقاس 40×28 سم، مثالية لتقديم القهوة والشاي والحلويات بتصميم دافئ وعصري.",
   },
@@ -57,6 +79,8 @@ const initialProducts: Product[] = [
     category: "أواني الطهي",
     subCategory: "طناجر جرانيت",
     emoji: "🍲",
+    image: "",
+    inStock: true,
     description: "طلاء جرانيت غير قابل للالتصاق بأغطية زجاجية.",
     details: "توزيع متساوٍ للحرارة، مقابض عازلة، يشمل 4 طناجر بمقاسات مختلفة ومقلاة عميقة.",
   },
@@ -67,6 +91,8 @@ const initialProducts: Product[] = [
     category: "أواني الطهي",
     subCategory: "مقالي",
     emoji: "🍳",
+    image: "",
+    inStock: true,
     description: "قاعدة سميكة تمنع احتراق الطعام وسهلة التنظيف.",
     details: "مناسبة لجميع أنواع المواقد، خالية من المواد الضارة (PFOA Free).",
   },
@@ -79,6 +105,8 @@ const initialProducts: Product[] = [
     category: "أجهزة كهربائية",
     subCategory: "قلايات هوائية",
     emoji: "🍟",
+    image: "",
+    inStock: true,
     description: "طهي صحي بدون زيت مع شاشة لمس و8 برامج.",
     details: "قدرة 1700 واط، سلة داخلية قابلة للفك والتنظيف بسهولة، ضمان سنة كاملة.",
   },
@@ -89,6 +117,8 @@ const initialProducts: Product[] = [
     category: "أجهزة كهربائية",
     subCategory: "خلاطات",
     emoji: "🥤",
+    image: "",
+    inStock: false, // مثال لمنتج نفدت كميته
     description: "قوة 800 واط مع مطحنة توابل إضافية.",
     details: "شفرات فولاذية حادة لجرش الثلج والعصائر، وعاء زجاجي سعة 1.5 لتر.",
   },
@@ -99,6 +129,8 @@ const initialProducts: Product[] = [
     category: "أدوات التقطيع",
     subCategory: "أطقم سكاكين",
     emoji: "🔪",
+    image: "",
+    inStock: true,
     description: "شفرات حادة مقاومة للصدأ مع حامل خشبي.",
     details: "يشمل سكين الشيف، سكين الخبز، سكين التقطيع، مقص مطبخ، وحامل خشبي أنيق.",
   },
@@ -106,6 +138,7 @@ const initialProducts: Product[] = [
 
 const categoryTree: Record<string, string[]> = {
   "الكل": [],
+  "المفضلة ❤️": [],
   "الصحون والتقديم": ["الكل", "صحون عشاء", "فناجين قهوة", "صواني ضيافة"],
   "أواني الطهي": ["الكل", "طناجر جرانيت", "مقالي"],
   "أجهزة كهربائية": ["الكل", "قلايات هوائية", "خلاطات"],
@@ -116,35 +149,123 @@ const comingSoonCategories = ["مفروشات وستائر", "إضاءة ودي�
 
 export default function KitchenStore() {
   const [cart, setCart] = useState<{ product: Product; qty: number }[]>([]);
+  const [wishlist, setWishlist] = useState<number[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("الكل");
   const [selectedSubCategory, setSelectedSubCategory] = useState("الكل");
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"default" | "price-asc" | "price-desc">("default");
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cartShake, setCartShake] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
 
+  // بيانات التوصيل
   const [customerName, setCustomerName] = useState("");
   const [customerCity, setCustomerCity] = useState("طرابلس");
+  const [customerAddress, setCustomerAddress] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [formError, setFormError] = useState("");
 
   const whatsappNumber = "218924213315";
   const mainCategories = Object.keys(categoryTree);
   const subCategories = categoryTree[selectedCategory] || [];
+
+  // استرجاع السلة والمفضلة وبيانات العميل عند فتح الموقع
+  useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem("kojina_cart");
+      const savedWishlist = localStorage.getItem("kojina_wishlist");
+      const savedCustomer = localStorage.getItem("kojina_customer");
+
+      if (savedCart) setCart(JSON.parse(savedCart));
+      if (savedWishlist) setWishlist(JSON.parse(savedWishlist));
+      if (savedCustomer) {
+        const parsed = JSON.parse(savedCustomer);
+        if (parsed.name) setCustomerName(parsed.name);
+        if (parsed.city) setCustomerCity(parsed.city);
+        if (parsed.address) setCustomerAddress(parsed.address);
+        if (parsed.phone) setCustomerPhone(parsed.phone);
+      }
+
+      // فتح منتج معين إذا تم الدخول عبر رابط مشاركة (?product=ID)
+      const params = new URLSearchParams(window.location.search);
+      const productIdParam = params.get("product");
+      if (productIdParam) {
+        const found = initialProducts.find((p) => p.id === Number(productIdParam));
+        if (found) setSelectedProduct(found);
+      }
+    } catch (e) {
+      console.error("Error loading local data", e);
+    }
+  }, []);
+
+  // حفظ السلة والمفضلة تلقائياً
+  useEffect(() => {
+    localStorage.setItem("kojina_cart", JSON.stringify(cart));
+  }, [cart]);
+
+  useEffect(() => {
+    localStorage.setItem("kojina_wishlist", JSON.stringify(wishlist));
+  }, [wishlist]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      "kojina_customer",
+      JSON.stringify({
+        name: customerName,
+        city: customerCity,
+        address: customerAddress,
+        phone: customerPhone,
+      })
+    );
+  }, [customerName, customerCity, customerAddress, customerPhone]);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(""), 2600);
+  };
 
   const handleSelectCategory = (cat: string) => {
     setSelectedCategory(cat);
     setSelectedSubCategory("الكل");
   };
 
-  const filteredProducts = initialProducts.filter((p) => {
-    const matchesCat = selectedCategory === "الكل" || p.category === selectedCategory;
-    const matchesSub = selectedSubCategory === "الكل" || p.subCategory === selectedSubCategory;
-    const matchesSearch = p.name.includes(searchQuery) || p.description.includes(searchQuery);
-    return matchesCat && matchesSub && matchesSearch;
-  });
+  const toggleWishlist = (id: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setWishlist((prev) => {
+      const exists = prev.includes(id);
+      if (exists) {
+        showToast("تمت الإزالة من المفضلة");
+        return prev.filter((item) => item !== id);
+      } else {
+        showToast("تمت الإضافة إلى المفضلة ❤️");
+        return [...prev, id];
+      }
+    });
+  };
+
+  // تصفية وترتيب المنتجات
+  const filteredProducts = initialProducts
+    .filter((p) => {
+      if (selectedCategory === "المفضلة ❤️") {
+        return wishlist.includes(p.id);
+      }
+      const matchesCat = selectedCategory === "الكل" || p.category === selectedCategory;
+      const matchesSub = selectedSubCategory === "الكل" || p.subCategory === selectedSubCategory;
+      const matchesSearch =
+        p.name.includes(searchQuery) ||
+        p.description.includes(searchQuery) ||
+        p.subCategory.includes(searchQuery);
+      return matchesCat && matchesSub && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (sortBy === "price-asc") return a.price - b.price;
+      if (sortBy === "price-desc") return b.price - a.price;
+      return 0;
+    });
 
   const addToCart = (product: Product) => {
+    if (!product.inStock) return;
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
@@ -155,9 +276,8 @@ export default function KitchenStore() {
       return [...prev, { product, qty: 1 }];
     });
     setCartShake(true);
-    setToastMessage(`تمت إضافة "${product.name}" للسلة ✓`);
+    showToast(`تمت إضافة "${product.name}" للسلة ✓`);
     setTimeout(() => setCartShake(false), 500);
-    setTimeout(() => setToastMessage(""), 2500);
   };
 
   const updateQty = (id: number, delta: number) => {
@@ -175,37 +295,67 @@ export default function KitchenStore() {
   };
 
   const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
-  const totalPrice = cart.reduce((sum, item) => sum + item.product.price * item.qty, 0);
+  const subTotal = cart.reduce((sum, item) => sum + item.product.price * item.qty, 0);
+  const deliveryCost = deliveryRates[customerCity] ?? 25;
+  const finalTotal = subTotal + deliveryCost;
+
+  // التحقق من صحة رقم الهاتف الليبي
+  const validateOrder = () => {
+    if (!customerName.trim() || customerName.trim().length < 3) {
+      setFormError("يرجى إدخال الاسم الثلاثي أو الكامل بشكل صحيح.");
+      return false;
+    }
+    const cleanPhone = customerPhone.replace(/\s+/g, "");
+    const libyanPhoneRegex = /^(09[1-6]\d{7}|(\+?218)?9[1-6]\d{7})$/;
+    if (!libyanPhoneRegex.test(cleanPhone)) {
+      setFormError("يرجى إدخال رقم هاتف ليبي صحيح (مثال: 091XXXXXXX أو 092XXXXXXX).");
+      return false;
+    }
+    if (!customerAddress.trim()) {
+      setFormError("يرجى كتابة الحي أو أقرب نقطة دالة لتسهيل التوصيل.");
+      return false;
+    }
+    setFormError("");
+    return true;
+  };
 
   const getWhatsAppUrl = () => {
-    let message = "السلام عليكم، أرغب بطلب المنتجات التالية:\n\n";
+    let message = "السلام عليكم متجر الكوجينة، أرغب بتأكيد الطلب التالي:\n\n";
     cart.forEach((item, index) => {
       message += `${index + 1}. ${item.product.name} (${item.qty}) - ${item.product.price * item.qty} د.ل\n`;
     });
-    message += `\n💰 الإجمالي الكلي: ${totalPrice} دينار ليبي\n`;
+    message += "\n------------------\n";
+    message += `🛍️ قيمة المنتجات: ${subTotal} د.ل\n`;
+    message += `🚚 التوصيل (${customerCity}): ${deliveryCost} د.ل\n`;
+    message += `💰 الإجمالي الكلي: ${finalTotal} دينار ليبي\n`;
     message += "------------------\n";
-    message += `👤 الاسم: ${customerName || "غير محدد"}\n`;
+    message += `👤 الاسم: ${customerName}\n`;
     message += `📍 المدينة: ${customerCity}\n`;
-    message += `📱 الهاتف: ${customerPhone || "غير محدد"}`;
+    message += `🏠 العنوان: ${customerAddress}\n`;
+    message += `📱 الهاتف: ${customerPhone}`;
     return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
   };
 
   const shareProduct = (product: Product) => {
-    const shareText = `شاهد هذا المنتج الرائع من متجر الكوجينة:\n${product.name} بسعر ${product.price} د.ل فقط!\n${window.location.href}`;
+    const productUrl = `${window.location.origin}${window.location.pathname}?product=${product.id}`;
+    const shareText = `شاهد هذا المنتج الرائع من متجر الكوجينة:\n${product.name} بسعر ${product.price} د.ل فقط!\n${productUrl}`;
     if (navigator.share) {
-      navigator.share({ title: product.name, text: shareText, url: window.location.href });
+      navigator.share({ title: product.name, text: shareText, url: productUrl });
     } else {
       navigator.clipboard.writeText(shareText);
-      setToastMessage("تم نسخ رابط وتفاصيل المنتج للمشاركة ✓");
-      setTimeout(() => setToastMessage(""), 2500);
+      showToast("تم نسخ رابط المنتج للمشاركة ✓");
     }
   };
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#12091c] text-purple-50 font-sans overflow-x-hidden">
+      {/* الهيدر */}
       <header className="bg-[#1b0e29]/95 backdrop-blur-md border-b border-purple-800/40 sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex justify-between items-center">
-          <div className="flex items-center bg-gradient-to-l from-purple-800/70 via-purple-900/50 to-[#231038] border border-purple-500/40 rounded-2xl px-3 py-1.5 shadow-lg shadow-purple-950/50">
+          <div
+            onClick={() => handleSelectCategory("الكل")}
+            className="cursor-pointer flex items-center bg-gradient-to-l from-purple-800/70 via-purple-900/50 to-[#231038] border border-purple-500/40 rounded-2xl px-3 py-1.5 shadow-lg shadow-purple-950/50"
+          >
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-fuchsia-500 flex items-center justify-center text-xl shadow-inner -ml-2 z-10 border border-purple-300/40">
               🍳
             </div>
@@ -220,18 +370,35 @@ export default function KitchenStore() {
             </div>
           </div>
 
-          <button
-            onClick={() => setIsCartOpen(true)}
-            className="bg-purple-700 hover:bg-purple-600 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-purple-400/30 shadow-md"
-          >
-            <span>🛒 السلة</span>
-            <span className="bg-purple-950 text-purple-200 text-xs font-bold px-2 py-0.5 rounded-full">
-              {totalItems}
-            </span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => handleSelectCategory("المفضلة ❤️")}
+              className="bg-[#25133b] hover:bg-purple-900/70 text-purple-200 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1 border border-purple-700/40"
+              title="المفضلة"
+            >
+              <span>❤️</span>
+              <span className="hidden sm:inline">المفضلة</span>
+              {wishlist.length > 0 && (
+                <span className="bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded-full">
+                  {wishlist.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => setIsCartOpen(true)}
+              className="bg-purple-700 hover:bg-purple-600 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-purple-400/30 shadow-md"
+            >
+              <span>🛒 السلة</span>
+              <span className="bg-purple-950 text-purple-200 text-xs font-bold px-2 py-0.5 rounded-full">
+                {totalItems}
+              </span>
+            </button>
+          </div>
         </div>
       </header>
 
+      {/* البانر الترحيبي */}
       <section className="bg-gradient-to-l from-[#2d144b] via-[#3b1863] to-[#230e3b] border-b border-purple-800/30 text-white py-6 sm:py-9 px-4 text-center">
         <h2 className="text-xl sm:text-3xl font-bold mb-1.5 text-purple-100">
           جهّزي مطبخك بأحدث الأدوات العصرية
@@ -249,25 +416,40 @@ export default function KitchenStore() {
         </div>
       </section>
 
+      {/* المحتوى الرئيسي */}
       <main className="max-w-6xl mx-auto px-3 sm:px-4 py-5">
-        <div className="mb-4 relative">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="🔍 ابحث عن منتج (صحون، طناجر، قلاية)..."
-            className="w-full bg-[#1c0f2b] text-purple-100 placeholder-purple-300/50 border border-purple-700/50 focus:border-purple-400 focus:outline-none rounded-xl px-4 py-2.5 text-xs sm:text-sm"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery("")}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-purple-300 text-xs bg-purple-900/60 px-2 py-0.5 rounded-md"
-            >
-              مسح
-            </button>
-          )}
+        {/* شريط البحث والترتيب */}
+        <div className="mb-4 flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="🔍 ابحث عن منتج (صحون، طناجر، قلاية)..."
+              className="w-full bg-[#1c0f2b] text-purple-100 placeholder-purple-300/50 border border-purple-700/50 focus:border-purple-400 focus:outline-none rounded-xl px-4 py-2.5 text-xs sm:text-sm"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-purple-300 text-xs bg-purple-900/60 px-2 py-0.5 rounded-md"
+              >
+                مسح
+              </button>
+            )}
+          </div>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as any)}
+            className="bg-[#1c0f2b] text-purple-200 border border-purple-700/50 rounded-xl px-3 py-2.5 text-xs sm:text-sm focus:outline-none"
+          >
+            <option value="default">الترتيب: الافتراضي</option>
+            <option value="price-asc">السعر: من الأقل للأعلى</option>
+            <option value="price-desc">السعر: من الأعلى للأقل</option>
+          </select>
         </div>
 
+        {/* التصنيفات الرئيسية */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-2.5 mb-2.5">
           {mainCategories.map((cat) => (
             <button
@@ -296,6 +478,7 @@ export default function KitchenStore() {
           ))}
         </div>
 
+        {/* التصنيفات الفرعية */}
         {subCategories.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-3 mb-4 pr-2 border-r-2 border-purple-500/50">
             <span className="text-[11px] text-purple-300/60 ml-1 shrink-0">فرعي:</span>
@@ -315,66 +498,120 @@ export default function KitchenStore() {
           </div>
         )}
 
-        <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
-          <AnimatePresence mode="popLayout">
-            {filteredProducts.map((product) => (
-              <motion.div
-                layout
-                key={product.id}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                className="bg-[#1c0f2b] rounded-2xl border border-purple-800/40 overflow-hidden flex flex-col justify-between shadow-md"
-              >
-                <div onClick={() => setSelectedProduct(product)} className="cursor-pointer">
-                  <div className="h-28 sm:h-40 bg-[#26143b] flex items-center justify-center text-4xl sm:text-6xl border-b border-purple-800/30 relative">
-                    <span>{product.emoji}</span>
-                    {product.badge && (
-                      <span className="absolute top-2 right-2 text-[10px] font-bold bg-fuchsia-600 text-white px-2 py-0.5 rounded-full shadow">
-                        {product.badge}
-                      </span>
-                    )}
-                    <span className="absolute bottom-1.5 left-1.5 text-[9px] sm:text-[11px] bg-black/45 text-purple-200 px-2 py-0.5 rounded-md">
-                      التفاصيل
-                    </span>
-                  </div>
-                  <div className="p-2.5 sm:p-4">
-                    <span className="text-[10px] text-purple-300/80 bg-purple-900/50 px-2 py-0.5 rounded">
-                      {product.subCategory}
-                    </span>
-                    <h3 className="text-xs sm:text-base font-bold mt-1.5 text-purple-50 line-clamp-1">
-                      {product.name}
-                    </h3>
-                    <p className="text-[11px] sm:text-xs text-purple-200/65 mt-1 line-clamp-2">
-                      {product.description}
-                    </p>
-                  </div>
-                </div>
-                <div className="p-2.5 sm:p-4 pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-purple-800/30 bg-[#170c24]">
-                  <div>
-                    <span className="text-sm sm:text-lg font-bold text-purple-200">
-                      {product.price} د.ل
-                    </span>
-                    {product.oldPrice && (
-                      <span className="text-[10px] sm:text-xs text-purple-400/50 line-through mr-1.5">
-                        {product.oldPrice} د.ل
-                      </span>
-                    )}
-                  </div>
-                  <motion.button
-                    whileTap={{ scale: 0.9 }}
-                    onClick={() => addToCart(product)}
-                    className="w-full sm:w-auto bg-purple-700 hover:bg-purple-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold text-center"
+        {/* شبكة المنتجات */}
+        {filteredProducts.length === 0 ? (
+          <div className="text-center py-16 bg-[#1c0f2b]/50 rounded-2xl border border-purple-800/30">
+            <p className="text-purple-300/70 text-sm">لا توجد منتجات تطابق بحثك حالياً.</p>
+            <button
+              onClick={() => {
+                setSelectedCategory("الكل");
+                setSelectedSubCategory("الكل");
+                setSearchQuery("");
+              }}
+              className="mt-3 bg-purple-700 text-white text-xs px-4 py-2 rounded-xl"
+            >
+              عرض كل المنتجات
+            </button>
+          </div>
+        ) : (
+          <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+            <AnimatePresence mode="popLayout">
+              {filteredProducts.map((product) => {
+                const isFav = wishlist.includes(product.id);
+                return (
+                  <motion.div
+                    layout
+                    key={product.id}
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    className={`bg-[#1c0f2b] rounded-2xl border border-purple-800/40 overflow-hidden flex flex-col justify-between shadow-md ${
+                      !product.inStock ? "opacity-75" : ""
+                    }`}
                   >
-                    + أضف
-                  </motion.button>
-                </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+                    <div onClick={() => setSelectedProduct(product)} className="cursor-pointer">
+                      <div className="h-32 sm:h-44 bg-[#26143b] flex items-center justify-center text-4xl sm:text-6xl border-b border-purple-800/30 relative overflow-hidden">
+                        {product.image ? (
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span>{product.emoji}</span>
+                        )}
+
+                        {product.badge && product.inStock && (
+                          <span className="absolute top-2 right-2 text-[10px] font-bold bg-fuchsia-600 text-white px-2 py-0.5 rounded-full shadow">
+                            {product.badge}
+                          </span>
+                        )}
+
+                        {!product.inStock && (
+                          <span className="absolute top-2 right-2 text-[10px] font-bold bg-rose-600 text-white px-2 py-0.5 rounded-full shadow">
+                            نفدت الكمية
+                          </span>
+                        )}
+
+                        <button
+                          onClick={(e) => toggleWishlist(product.id, e)}
+                          className="absolute top-2 left-2 bg-black/45 hover:bg-black/70 w-7 h-7 rounded-full flex items-center justify-center text-xs"
+                          aria-label="إضافة للمفضلة"
+                        >
+                          {isFav ? "❤️" : "🤍"}
+                        </button>
+
+                        <span className="absolute bottom-1.5 left-1.5 text-[9px] sm:text-[11px] bg-black/55 text-purple-200 px-2 py-0.5 rounded-md">
+                          التفاصيل
+                        </span>
+                      </div>
+
+                      <div className="p-2.5 sm:p-4">
+                        <span className="text-[10px] text-purple-300/80 bg-purple-900/50 px-2 py-0.5 rounded">
+                          {product.subCategory}
+                        </span>
+                        <h3 className="text-xs sm:text-base font-bold mt-1.5 text-purple-50 line-clamp-1">
+                          {product.name}
+                        </h3>
+                        <p className="text-[11px] sm:text-xs text-purple-200/65 mt-1 line-clamp-2">
+                          {product.description}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 sm:p-4 pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-purple-800/30 bg-[#170c24]">
+                      <div>
+                        <span className="text-sm sm:text-lg font-bold text-purple-200">
+                          {product.price} د.ل
+                        </span>
+                        {product.oldPrice && (
+                          <span className="text-[10px] sm:text-xs text-purple-400/50 line-through mr-1.5">
+                            {product.oldPrice} د.ل
+                          </span>
+                        )}
+                      </div>
+                      <motion.button
+                        whileTap={product.inStock ? { scale: 0.9 } : undefined}
+                        disabled={!product.inStock}
+                        onClick={() => addToCart(product)}
+                        className={`w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-bold text-center ${
+                          product.inStock
+                            ? "bg-purple-700 hover:bg-purple-600 text-white"
+                            : "bg-purple-950/60 text-purple-400/40 cursor-not-allowed"
+                        }`}
+                      >
+                        {product.inStock ? "+ أضف" : "غير متوفر"}
+                      </motion.button>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </motion.div>
+        )}
       </main>
 
+      {/* رسالة الإشعارات السريعة */}
       <AnimatePresence>
         {toastMessage && (
           <motion.div
@@ -388,6 +625,7 @@ export default function KitchenStore() {
         )}
       </AnimatePresence>
 
+      {/* زر السلة العائم */}
       <motion.button
         onClick={() => setIsCartOpen(true)}
         animate={
@@ -422,11 +660,19 @@ export default function KitchenStore() {
               onClick={(e) => e.stopPropagation()}
               className="bg-[#1c0f2b] border border-purple-700/50 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl"
             >
-              <div className="h-44 bg-[#28153e] flex items-center justify-center text-6xl relative">
-                {selectedProduct.emoji}
+              <div className="h-52 bg-[#28153e] flex items-center justify-center text-6xl relative overflow-hidden">
+                {selectedProduct.image ? (
+                  <img
+                    src={selectedProduct.image}
+                    alt={selectedProduct.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  selectedProduct.emoji
+                )}
                 <button
                   onClick={() => setSelectedProduct(null)}
-                  className="absolute top-3 left-3 bg-black/40 text-purple-200 w-8 h-8 rounded-full flex items-center justify-center"
+                  className="absolute top-3 left-3 bg-black/50 text-purple-200 w-8 h-8 rounded-full flex items-center justify-center"
                 >
                   ✕
                 </button>
@@ -439,12 +685,20 @@ export default function KitchenStore() {
                     </span>
                     <h3 className="text-lg font-bold text-purple-50 mt-2">{selectedProduct.name}</h3>
                   </div>
-                  <button
-                    onClick={() => shareProduct(selectedProduct)}
-                    className="bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-xs px-3 py-1.5 rounded-xl border border-purple-700/40 shrink-0"
-                  >
-                    مشاركة 🔗
-                  </button>
+                  <div className="flex gap-1.5 shrink-0">
+                    <button
+                      onClick={() => toggleWishlist(selectedProduct.id)}
+                      className="bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-xs px-2.5 py-1.5 rounded-xl border border-purple-700/40"
+                    >
+                      {wishlist.includes(selectedProduct.id) ? "❤️" : "🤍"}
+                    </button>
+                    <button
+                      onClick={() => shareProduct(selectedProduct)}
+                      className="bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-xs px-3 py-1.5 rounded-xl border border-purple-700/40"
+                    >
+                      مشاركة 🔗
+                    </button>
+                  </div>
                 </div>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span className="text-2xl font-bold text-purple-300">
@@ -463,13 +717,18 @@ export default function KitchenStore() {
                   </p>
                 </div>
                 <button
+                  disabled={!selectedProduct.inStock}
                   onClick={() => {
                     addToCart(selectedProduct);
                     setSelectedProduct(null);
                   }}
-                  className="w-full mt-4 bg-purple-600 hover:bg-purple-500 text-white py-3 rounded-xl font-bold"
+                  className={`w-full mt-4 py-3 rounded-xl font-bold ${
+                    selectedProduct.inStock
+                      ? "bg-purple-600 hover:bg-purple-500 text-white"
+                      : "bg-purple-950 text-purple-400/50 cursor-not-allowed"
+                  }`}
                 >
-                  + أضف المنتج إلى السلة
+                  {selectedProduct.inStock ? "+ أضف المنتج إلى السلة" : "نفدت الكمية حالياً"}
                 </button>
               </div>
             </motion.div>
@@ -504,7 +763,7 @@ export default function KitchenStore() {
                 {cart.length === 0 ? (
                   <p className="text-center text-purple-300/50 mt-16 text-sm">السلة فارغة حالياً</p>
                 ) : (
-                  <div className="mt-3 space-y-2.5 max-h-[36vh] overflow-y-auto">
+                  <div className="mt-3 space-y-2.5 max-h-[32vh] overflow-y-auto">
                     {cart.map((item) => (
                       <div
                         key={item.product.id}
@@ -549,7 +808,7 @@ export default function KitchenStore() {
                     <p className="text-xs font-bold text-purple-200">بيانات التوصيل:</p>
                     <input
                       type="text"
-                      placeholder="الاسم الكامل"
+                      placeholder="الاسم الكامل *"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       className="w-full bg-[#160b24] text-purple-100 placeholder-purple-400/50 border border-purple-700/50 rounded-lg px-3 py-2 text-xs focus:outline-none"
@@ -560,38 +819,55 @@ export default function KitchenStore() {
                         onChange={(e) => setCustomerCity(e.target.value)}
                         className="bg-[#160b24] text-purple-100 border border-purple-700/50 rounded-lg px-2 py-2 text-xs"
                       >
-                        <option value="طرابلس">طرابلس</option>
-                        <option value="بنغازي">بنغازي</option>
-                        <option value="مصراتة">مصراتة</option>
-                        <option value="سرت">سرت</option>
-                        <option value="الزاوية">الزاوية</option>
-                        <option value="سبها">سبها</option>
-                        <option value="البيضاء">البيضاء</option>
-                        <option value="زليتن">زليتن</option>
-                        <option value="درنة">درنة</option>
-                        <option value="مدينة أخرى">مدينة أخرى</option>
+                        {Object.keys(deliveryRates).map((city) => (
+                          <option key={city} value={city}>
+                            {city} ({deliveryRates[city]} د.ل)
+                          </option>
+                        ))}
                       </select>
                       <input
                         type="tel"
-                        placeholder="رقم الهاتف (09X...)"
+                        placeholder="رقم الهاتف (091...) *"
                         value={customerPhone}
                         onChange={(e) => setCustomerPhone(e.target.value)}
                         className="bg-[#160b24] text-purple-100 placeholder-purple-400/50 border border-purple-700/50 rounded-lg px-3 py-2 text-xs focus:outline-none"
                       />
                     </div>
+                    <input
+                      type="text"
+                      placeholder="العنوان التفصيلي (الحي / أقرب نقطة دالة) *"
+                      value={customerAddress}
+                      onChange={(e) => setCustomerAddress(e.target.value)}
+                      className="w-full bg-[#160b24] text-purple-100 placeholder-purple-400/50 border border-purple-700/50 rounded-lg px-3 py-2 text-xs focus:outline-none"
+                    />
+                    {formError && (
+                      <p className="text-[11px] text-rose-400 font-medium">{formError}</p>
+                    )}
                   </div>
-                  <div className="flex justify-between text-base font-bold mb-3">
-                    <span>الإجمالي:</span>
-                    <span className="text-purple-300">{totalPrice} د.ل</span>
+
+                  {/* ملخص الفاتورة */}
+                  <div className="space-y-1 text-xs text-purple-200/80 mb-3 px-1">
+                    <div className="flex justify-between">
+                      <span>المجموع الفرعي:</span>
+                      <span>{subTotal} د.ل</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>تكلفة التوصيل ({customerCity}):</span>
+                      <span>{deliveryCost} د.ل</span>
+                    </div>
+                    <div className="flex justify-between text-base font-bold text-purple-100 pt-1 border-t border-purple-800/40">
+                      <span>الإجمالي النهائي:</span>
+                      <span className="text-purple-300">{finalTotal} د.ل</span>
+                    </div>
                   </div>
+
                   <a
                     href={getWhatsAppUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => {
-                      if (!customerName.trim() || !customerPhone.trim()) {
+                      if (!validateOrder()) {
                         e.preventDefault();
-                        alert("يرجى إدخال الاسم ورقم الهاتف لإتمام الطلب");
                       }
                     }}
                     className="block text-center w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl font-bold text-sm"
@@ -605,6 +881,7 @@ export default function KitchenStore() {
         )}
       </AnimatePresence>
 
+      {/* الفوتر */}
       <footer className="bg-[#160b22] border-t border-purple-800/40 text-purple-200/80 mt-12">
         <div className="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-xs sm:text-sm">
           <div>
